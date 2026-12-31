@@ -55,6 +55,7 @@ export const hashVerificationToken = (rawToken) => {
 export const issueVerificationTokenInTransaction = async (
   userId,
   dbSession,
+  { cooldownSeconds = 0 } = {},
 ) => {
   if (!mongoose.isValidObjectId(userId)) {
     throw INVALID_ACCOUNT();
@@ -72,6 +73,7 @@ export const issueVerificationTokenInTransaction = async (
   const user = await claimPendingUserForVerification(
     userId,
     dbSession,
+    { cooldownSeconds },
   );
   if (!user) {
     throw INVALID_ACCOUNT();

@@ -43,3 +43,14 @@ export const verifyEmailSchema = z
       .regex(/^[A-Za-z0-9_-]{43}$/, 'Verification token is invalid'),
   })
   .strict();
+
+export const resendVerificationSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address')
+      .max(254),
+  })
+  .strict();

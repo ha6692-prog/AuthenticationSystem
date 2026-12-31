@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
-import logger from '../../config/logger.js';
 
 import {
   findUserByEmail,
@@ -10,8 +9,7 @@ import {
 import {
   issueVerificationTokenInTransaction,
 } from '../verificationToken/verificationToken.service.js';
-import { createVerificationEmail } from '../../templates/email/verification.template.js';
-import { sendEmail } from '../../services/email.service.js';
+import { scheduleVerificationEmail } from '../../services/verificationEmailDelivery.service.js';
 import {
   createSession,
   deleteSessionById,
@@ -69,24 +67,12 @@ export const registerUser = async (userData) => {
     await dbSession.endSession();
   }
 
-  try {
-    const email = createVerificationEmail({
-      verificationUrl: verificationIssuance.verificationUrl,
-      recipientName: fullName,
-    });
-    await sendEmail({
-      to: verificationIssuance.email,
-      ...email,
-    });
-  } catch (error) {
-    // Account creation is already committed; email failures must not undo it.
-    logger.warn(
-      {
-        errorName: error instanceof Error ? error.name : typeof error,
-      },
-      'Registration verification email delivery failed',
-    );
-  }
+  scheduleVerificationEmail({
+    email: verificationIssuance.email,
+    recipientName: fullName,
+    verificationUrl: verificationIssuance.verificationUrl,
+    operation: 'registration',
+  });
 };
 
 export const loginUser = async (credentials, metadata) => {

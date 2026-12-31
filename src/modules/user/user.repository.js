@@ -32,19 +32,35 @@ export const findUserForAuthentication = async (userId) => {
 export const claimPendingUserForVerification = async (
   userId,
   dbSession,
+  { cooldownSeconds = 0 } = {},
 ) => {
   if (!dbSession) {
     throw new TypeError('A database session is required for verification issuance');
   }
 
+  const issuedAt = new Date();
+  const filter = {
+    _id: userId,
+    status: 'pending',
+    emailVerifiedAt: null,
+  };
+
+  if (cooldownSeconds > 0) {
+    filter.$or = [
+      { lastVerificationIssuedAt: null },
+      {
+        lastVerificationIssuedAt: {
+          $lte: new Date(issuedAt.getTime() - cooldownSeconds * 1000),
+        },
+      },
+    ];
+  }
+
   // Changing this dedicated field serializes concurrent issuance transactions.
   return await User.findOneAndUpdate(
+    filter,
     {
-      _id: userId,
-      status: 'pending',
-      emailVerifiedAt: null,
-    },
-    {
+      $set: { lastVerificationIssuedAt: issuedAt },
       $inc: {
         verificationIssuanceVersion: 1,
       },

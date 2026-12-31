@@ -8,6 +8,7 @@ import {
 } from '../../utils/cookie.utils.js';
 import { loginUser, registerUser } from './auth.service.js';
 import { verifyEmail } from './emailVerification.service.js';
+import { resendVerificationEmail } from './resendVerification.service.js';
 import { refreshAuthentication } from './refresh.service.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -31,6 +32,21 @@ export const verifyEmailController = asyncHandler(async (req, res) => {
         200,
         null,
         'Email verified successfully. You can now log in.',
+      ),
+    );
+});
+
+export const resendVerificationController = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  await resendVerificationEmail(req.validated.body.email);
+
+  return res
+    .status(202)
+    .json(
+      new ApiResponse(
+        202,
+        null,
+        'If your account is eligible, a verification email will be sent.',
       ),
     );
 });
