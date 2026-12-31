@@ -20,6 +20,14 @@ const rateLimitConfig = Object.freeze({
     process.env.RESEND_RATE_LIMIT_PER_IP,
     10,
   ),
+  forgotPasswordPerEmail: positiveInteger(
+    process.env.FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL,
+    3,
+  ),
+  forgotPasswordPerIp: positiveInteger(
+    process.env.FORGOT_PASSWORD_RATE_LIMIT_PER_IP,
+    10,
+  ),
 });
 
 export default rateLimitConfig;

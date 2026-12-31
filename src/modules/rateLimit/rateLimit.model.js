@@ -4,7 +4,13 @@ const rateLimitSchema = new mongoose.Schema(
   {
     scope: {
       type: String,
-      enum: ['user', 'ip', 'email'],
+      enum: [
+        'user',
+        'ip',
+        'email',
+        'forgot-password-email',
+        'forgot-password-ip',
+      ],
       required: true,
     },
     keyHash: {
