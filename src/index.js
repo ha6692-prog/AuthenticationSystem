@@ -9,6 +9,8 @@ import {
   verifyEmailService,
 } from './services/email.service.js';
 import VerificationToken from './modules/verificationToken/verificationToken.model.js';
+import RateLimit from './modules/rateLimit/rateLimit.model.js';
+import PasswordResetToken from './modules/passwordResetToken/passwordResetToken.model.js';
 
 const PORT = process.env.PORT || 8002;
 
@@ -16,6 +18,8 @@ const startServer = async () => {
   try {
     await connectDB();
     await VerificationToken.init();
+    await RateLimit.init();
+    await PasswordResetToken.init();
     await initializeTokenService();
 
     const emailService = initializeEmailService();
