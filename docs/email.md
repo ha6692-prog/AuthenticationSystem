@@ -24,14 +24,32 @@ submission can lose that message; users can recover through
 `POST /api/v1/auth/resend-verification`. Durable delivery still requires the
 planned outbox/worker design.
 
-The resend endpoint uses MongoDB fixed-window counters shared by app instances.
-Identifiers are HMACed with `AUTH_RATE_LIMIT_HMAC_SECRET`; configure a random
-secret of at least 32 bytes. It reads the socket peer address rather than
-trusting arbitrary `X-Forwarded-For` values. Database or secret configuration
-failures reject resend requests rather than bypassing the limiter.
+Forgot-password requests also commit the reset token before scheduling one
+best-effort email submission. SMTP errors are sanitized and do not remove the
+pending reset token or change the generic HTTP acknowledgement. A process
+interruption between commit and SMTP submission can lose the message; reliable
+asynchronous delivery will be implemented later with BullMQ and the
+transactional outbox pattern. Repeated issuance is subject to the configured
+cooldown, and an email delivery failure does not trigger an uncontrolled retry.
+
+Verification resend and forgot-password endpoints use MongoDB fixed-window
+counters shared by app instances. Forgot-password uses distinct HMAC scopes
+and configurable email/IP limits. Identifiers are HMACed with
+`AUTH_RATE_LIMIT_HMAC_SECRET`; configure a random secret of at least 32 bytes.
+Both read the socket peer address rather than trusting arbitrary
+`X-Forwarded-For` values. Database or secret configuration failures reject
+requests rather than bypassing the limiter.
 
 Moving SMTP off the synchronous response path reduces the most pronounced
-registration timing difference, but does not prove identical timing: account
-creation still performs transactional writes, while duplicate registration
-does not. Identical generic responses do not eliminate timing-based account
-enumeration.
+registration and recovery timing differences, but does not prove identical
+timing. Forgot-password requests for eligible accounts perform transactional
+writes, while nonexistent or ineligible accounts do not; database lookup and
+transaction paths can therefore have different latency. Identical generic
+response bodies do not eliminate timing-based account enumeration.
+
+The frontend reset page must not consume the token merely by opening the link
+or change the password automatically. It should avoid leaking the token through
+`Referer` headers, analytics, browser history, or third-party resources (for
+example by applying a restrictive referrer policy and avoiding third-party
+scripts on that page). The password reset token is intentionally carried in
+the reset URL and must be submitted only through the subsequent reset flow.

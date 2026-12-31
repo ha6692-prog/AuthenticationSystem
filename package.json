@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "src/index.js",
   "scripts": {
-    "test": "node --test tests/email.service.test.js tests/verificationToken.repository.test.js tests/verificationToken.service.test.js tests/emailVerification.service.test.js tests/passwordResetToken.repository.test.js tests/rateLimit.middleware.test.js",
+    "test": "node --test tests/email.service.test.js tests/verificationToken.repository.test.js tests/verificationToken.service.test.js tests/emailVerification.service.test.js tests/passwordResetToken.repository.test.js tests/passwordResetToken.service.test.js tests/forgotPassword.service.test.js tests/rateLimit.middleware.test.js",
     "test:email": "node scripts/test-email-service.js",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js"
