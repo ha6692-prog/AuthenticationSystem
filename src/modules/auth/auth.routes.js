@@ -1,7 +1,16 @@
 import { Router } from 'express';
 
-import { login, refresh, register } from './auth.controller.js';
-import { loginSchema, registerSchema } from './auth.validation.js';
+import {
+  login,
+  refresh,
+  register,
+  verifyEmailController,
+} from './auth.controller.js';
+import {
+  loginSchema,
+  registerSchema,
+  verifyEmailSchema,
+} from './auth.validation.js';
 import validate from '../../middlewares/validate.middleware.js';
 import validateOrigin from '../../middlewares/csrf.middleware.js';
 
@@ -12,6 +21,12 @@ router.post(
   validateOrigin,
   validate(registerSchema),
   register,
+);
+router.post(
+  '/verify-email',
+  validateOrigin,
+  validate(verifyEmailSchema),
+  verifyEmailController,
 );
 router.post(
   '/login',

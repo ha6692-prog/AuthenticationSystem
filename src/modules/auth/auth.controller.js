@@ -7,6 +7,7 @@ import {
   clearRefreshTokenCookie,
 } from '../../utils/cookie.utils.js';
 import { loginUser, registerUser } from './auth.service.js';
+import { verifyEmail } from './emailVerification.service.js';
 import { refreshAuthentication } from './refresh.service.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -17,6 +18,21 @@ export const register = asyncHandler(async (req, res) => {
   return res
     .status(202)
     .json(new ApiResponse(202, null, 'Registration request received'));
+});
+
+export const verifyEmailController = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  await verifyEmail(req.validated.body.token);
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        null,
+        'Email verified successfully. You can now log in.',
+      ),
+    );
 });
 
 export const login = asyncHandler(async (req, res) => {

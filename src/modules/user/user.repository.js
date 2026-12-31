@@ -70,8 +70,10 @@ export const activateUserForVerification = async (
   email,
   dbSession,
 ) => {
-  if (!dbSession) {
-    throw new TypeError('A database session is required for account activation');
+  if (!dbSession?.inTransaction()) {
+    throw new TypeError(
+      'Account activation requires an active database transaction',
+    );
   }
 
   // Sharing this write with token issuance serializes both operations.

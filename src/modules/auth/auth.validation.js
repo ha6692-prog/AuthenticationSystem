@@ -34,3 +34,12 @@ export const loginSchema = z
       .max(1024, 'Password is too long'),
   })
   .strict();
+
+export const verifyEmailSchema = z
+  .object({
+    token: z
+      .string()
+      .length(43, 'Verification token is invalid')
+      .regex(/^[A-Za-z0-9_-]{43}$/, 'Verification token is invalid'),
+  })
+  .strict();
