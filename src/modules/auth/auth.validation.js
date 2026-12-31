@@ -54,3 +54,14 @@ export const resendVerificationSchema = z
       .max(254),
   })
   .strict();
+
+export const forgotPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Invalid email address')
+      .max(254),
+  })
+  .strict();

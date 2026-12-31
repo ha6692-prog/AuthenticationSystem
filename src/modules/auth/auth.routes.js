@@ -4,11 +4,13 @@ import {
   login,
   refresh,
   register,
+  forgotPasswordController,
   resendVerificationController,
   verifyEmailController,
 } from './auth.controller.js';
 import {
   loginSchema,
+  forgotPasswordSchema,
   registerSchema,
   resendVerificationSchema,
   verifyEmailSchema,
@@ -16,6 +18,7 @@ import {
 import validate from '../../middlewares/validate.middleware.js';
 import validateOrigin from '../../middlewares/csrf.middleware.js';
 import resendVerificationRateLimit from './resendVerificationRateLimit.middleware.js';
+import forgotPasswordRateLimit from './forgotPasswordRateLimit.middleware.js';
 
 const router = Router();
 
@@ -37,6 +40,13 @@ router.post(
   validate(resendVerificationSchema),
   resendVerificationRateLimit,
   resendVerificationController,
+);
+router.post(
+  '/forgot-password',
+  validateOrigin,
+  validate(forgotPasswordSchema),
+  forgotPasswordRateLimit,
+  forgotPasswordController,
 );
 router.post(
   '/login',

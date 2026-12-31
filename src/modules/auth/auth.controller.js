@@ -9,6 +9,7 @@ import {
 import { loginUser, registerUser } from './auth.service.js';
 import { verifyEmail } from './emailVerification.service.js';
 import { resendVerificationEmail } from './resendVerification.service.js';
+import { forgotPassword } from './forgotPassword.service.js';
 import { refreshAuthentication } from './refresh.service.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -47,6 +48,21 @@ export const resendVerificationController = asyncHandler(async (req, res) => {
         202,
         null,
         'If your account is eligible, a verification email will be sent.',
+      ),
+    );
+});
+
+export const forgotPasswordController = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  await forgotPassword(req.validated.body.email);
+
+  return res
+    .status(202)
+    .json(
+      new ApiResponse(
+        202,
+        null,
+        'If an eligible account exists, password reset instructions will be sent.',
       ),
     );
 });
