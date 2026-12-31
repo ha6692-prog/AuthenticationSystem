@@ -19,6 +19,17 @@ const INVALID_ACCOUNT = () =>
     'VERIFICATION_NOT_AVAILABLE',
   );
 
+export const calculateVerificationTokenDates = (issuedAt = new Date()) => {
+  const expiresAt = new Date(
+    issuedAt.getTime() + verificationConfig.validityMinutes * MINUTE_MS,
+  );
+  const purgeAt = new Date(
+    expiresAt.getTime() + verificationConfig.retentionDays * DAY_MS,
+  );
+
+  return { expiresAt, purgeAt };
+};
+
 export const generateVerificationToken = () => {
   const rawToken = randomBytes(verificationConfig.tokenSizeBytes).toString(
     'base64url',
@@ -41,62 +52,74 @@ export const hashVerificationToken = (rawToken) => {
   return createHash('sha256').update(rawToken).digest('hex');
 };
 
-export const issueVerificationToken = async (userId) => {
+export const issueVerificationTokenInTransaction = async (
+  userId,
+  dbSession,
+) => {
   if (!mongoose.isValidObjectId(userId)) {
     throw INVALID_ACCOUNT();
   }
+  if (!dbSession?.inTransaction()) {
+    throw new TypeError(
+      'Verification token issuance requires an active transaction',
+    );
+  }
 
   const { rawToken, tokenHash } = generateVerificationToken();
-  // Validate trusted URL configuration before the transaction can commit.
+  // URL creation is local and safe to repeat if MongoDB retries the transaction.
   const verificationUrl = buildVerificationUrl(rawToken);
+
+  const user = await claimPendingUserForVerification(
+    userId,
+    dbSession,
+  );
+  if (!user) {
+    throw INVALID_ACCOUNT();
+  }
+
+  const email = user.email.trim().toLowerCase();
+  const { expiresAt, purgeAt } = calculateVerificationTokenDates();
+
+  await revokeUserVerificationTokens(user._id, dbSession);
+  await createVerificationToken(
+    {
+      userId: user._id,
+      email,
+      tokenHash,
+      status: 'active',
+      expiresAt,
+      purgeAt,
+    },
+    dbSession,
+  );
+
+  return {
+    rawToken,
+    verificationUrl,
+    expiresAt,
+    email,
+  };
+};
+
+export const issueVerificationToken = async (userId) => {
   const dbSession = await mongoose.startSession();
   let issuance;
 
   try {
     await dbSession.withTransaction(async () => {
-      const user = await claimPendingUserForVerification(
+      issuance = await issueVerificationTokenInTransaction(
         userId,
         dbSession,
       );
-
-      if (!user) {
-        throw INVALID_ACCOUNT();
-      }
-
-      const email = user.email.trim().toLowerCase();
-      const now = new Date();
-      const expiresAt = new Date(
-        now.getTime() + verificationConfig.validityMinutes * MINUTE_MS,
-      );
-      const purgeAt = new Date(
-        expiresAt.getTime() +
-          verificationConfig.retentionDays * DAY_MS,
-      );
-
-      await revokeUserVerificationTokens(user._id, dbSession);
-      await createVerificationToken(
-        {
-          userId: user._id,
-          email,
-          tokenHash,
-          status: 'active',
-          expiresAt,
-          purgeAt,
-        },
-        dbSession,
-      );
-
-      issuance = { email, expiresAt };
     });
   } finally {
     await dbSession.endSession();
   }
 
-  // Return credentials only after withTransaction has successfully committed.
-  return Object.freeze({
-    rawToken,
-    verificationUrl,
-    expiresAt: issuance.expiresAt,
-    email: issuance.email,
-  });
+  if (!issuance) {
+    throw new Error('Verification token transaction did not complete');
+  }
+
+  // Standalone callers only receive the token after the transaction commits.
+  return Object.freeze(issuance);
 };

@@ -8,8 +8,13 @@ export const findUserByEmailWithPasswordHash = async (email) => {
   return await User.findOne({ email }).select('+passwordHash');
 };
 
-export const createUser = async (userData) => {
-  return await User.create(userData);
+export const createUser = async (userData, dbSession = null) => {
+  if (!dbSession) {
+    return await User.create(userData);
+  }
+
+  const [user] = await User.create([userData], { session: dbSession });
+  return user;
 };
 
 export const findUserById = async (userId) => {
@@ -21,6 +26,78 @@ export const findUserForAuthentication = async (userId) => {
     .select(
       '_id fullName email avatar status emailVerifiedAt securityVersion',
     )
+    .lean();
+};
+
+export const claimPendingUserForVerification = async (
+  userId,
+  dbSession,
+) => {
+  if (!dbSession) {
+    throw new TypeError('A database session is required for verification issuance');
+  }
+
+  // Changing this dedicated field serializes concurrent issuance transactions.
+  return await User.findOneAndUpdate(
+    {
+      _id: userId,
+      status: 'pending',
+      emailVerifiedAt: null,
+    },
+    {
+      $inc: {
+        verificationIssuanceVersion: 1,
+      },
+    },
+    {
+      returnDocument: 'after',
+      session: dbSession,
+    },
+  )
+    .select('_id email status emailVerifiedAt')
+    .lean();
+};
+
+export const findUserForVerification = async (userId, dbSession) => {
+  return await User.findById(userId)
+    .select('_id email status emailVerifiedAt')
+    .session(dbSession)
+    .lean();
+};
+
+export const activateUserForVerification = async (
+  userId,
+  email,
+  dbSession,
+) => {
+  if (!dbSession) {
+    throw new TypeError('A database session is required for account activation');
+  }
+
+  // Sharing this write with token issuance serializes both operations.
+  return await User.findOneAndUpdate(
+    {
+      _id: userId,
+      email,
+      status: 'pending',
+      emailVerifiedAt: null,
+    },
+    {
+      $set: {
+        status: 'active',
+        emailVerifiedAt: new Date(),
+      },
+      $inc: {
+        verificationIssuanceVersion: 1,
+      },
+    },
+    {
+      returnDocument: 'after',
+      runValidators: true,
+      session: dbSession,
+    },
+  )
+    .select('_id email status emailVerifiedAt')
     .lean();
 };
 

@@ -30,6 +30,12 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    verificationIssuanceVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
     status: {
       type: String,
       enum: ['pending', 'active', 'suspended', 'disabled'],
@@ -58,6 +64,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform: (_doc, ret) => {
         delete ret.passwordHash;
+        delete ret.verificationIssuanceVersion;
         delete ret.__v;
 
         return ret;

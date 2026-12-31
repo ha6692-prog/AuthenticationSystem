@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
+import logger from '../../config/logger.js';
 
 import {
   findUserByEmail,
   findUserByEmailWithPasswordHash,
   createUser,
 } from '../user/user.repository.js';
+import {
+  issueVerificationTokenInTransaction,
+} from '../verificationToken/verificationToken.service.js';
+import { createVerificationEmail } from '../../templates/email/verification.template.js';
+import { sendEmail } from '../../services/email.service.js';
 import {
   createSession,
   deleteSessionById,
@@ -23,22 +30,34 @@ import sessionConfig from '../../config/session.config.js';
 
 export const registerUser = async (userData) => {
   const { fullName, email, password } = userData;
+  const normalizedEmail = email.trim().toLowerCase();
 
-  const existingUser = await findUserByEmail(email);
-
+  const existingUser = await findUserByEmail(normalizedEmail);
+  // Hash both new and duplicate submissions to reduce a simple timing signal.
+  const passwordHash = await hashPassword(password);
   if (existingUser) {
     return;
   }
 
-  const passwordHash = await hashPassword(password);
-
+  const dbSession = await mongoose.startSession();
+  let verificationIssuance;
   try {
-    await createUser({
-      fullName,
-      email,
-      passwordHash,
-      status: 'pending',
-      passwordChangedAt: new Date(),
+    await dbSession.withTransaction(async () => {
+      const user = await createUser(
+        {
+          fullName,
+          email: normalizedEmail,
+          passwordHash,
+          status: 'pending',
+          emailVerifiedAt: null,
+          passwordChangedAt: new Date(),
+        },
+        dbSession,
+      );
+      verificationIssuance = await issueVerificationTokenInTransaction(
+        user._id,
+        dbSession,
+      );
     });
   } catch (error) {
     if (error.code === 11000) {
@@ -46,6 +65,27 @@ export const registerUser = async (userData) => {
     }
 
     throw error;
+  } finally {
+    await dbSession.endSession();
+  }
+
+  try {
+    const email = createVerificationEmail({
+      verificationUrl: verificationIssuance.verificationUrl,
+      recipientName: fullName,
+    });
+    await sendEmail({
+      to: verificationIssuance.email,
+      ...email,
+    });
+  } catch (error) {
+    // Account creation is already committed; email failures must not undo it.
+    logger.warn(
+      {
+        errorName: error instanceof Error ? error.name : typeof error,
+      },
+      'Registration verification email delivery failed',
+    );
   }
 };
 
@@ -61,7 +101,12 @@ export const loginUser = async (credentials, metadata) => {
     await hashPassword(password);
   }
 
-  if (!user || !passwordMatches || user.status !== 'active') {
+  if (
+    !user ||
+    !passwordMatches ||
+    user.status !== 'active' ||
+    !user.emailVerifiedAt
+  ) {
     throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
