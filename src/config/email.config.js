@@ -17,7 +17,7 @@ export class EmailConfigurationError extends Error {
 const isEmailAddress = (address) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
 
-const validateFrontendUrl = (value) => {
+const validateFrontendUrl = (value, nodeEnv) => {
   let url;
 
   try {
@@ -31,7 +31,8 @@ const validateFrontendUrl = (value) => {
     (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
 
   if (
-    (url.protocol !== 'https:' && !isLocalHttp) ||
+    (url.protocol !== 'https:' &&
+      !(nodeEnv !== 'production' && isLocalHttp)) ||
     url.username ||
     url.password ||
     url.search ||
@@ -45,13 +46,17 @@ const validateFrontendUrl = (value) => {
   return url.origin;
 };
 
+export const loadFrontendUrl = (env = process.env) =>
+  validateFrontendUrl(
+    env.FRONTEND_URL || 'http://localhost:5173',
+    env.NODE_ENV,
+  );
+
 export const loadEmailConfig = (env = process.env) => {
   const hasSmtpConfiguration = SMTP_VARIABLES.some(
     (key) => env[key] !== undefined && env[key] !== '',
   );
-  const frontendUrl = validateFrontendUrl(
-    env.FRONTEND_URL || 'http://localhost:5173',
-  );
+  const frontendUrl = loadFrontendUrl(env);
 
   if (!hasSmtpConfiguration) {
     return Object.freeze({
