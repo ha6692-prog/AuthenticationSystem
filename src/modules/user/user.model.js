@@ -41,6 +41,17 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    passwordResetIssuanceVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
+    lastPasswordResetIssuedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
     status: {
       type: String,
       enum: ['pending', 'active', 'suspended', 'disabled'],
@@ -71,6 +82,8 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.verificationIssuanceVersion;
         delete ret.lastVerificationIssuedAt;
+        delete ret.passwordResetIssuanceVersion;
+        delete ret.lastPasswordResetIssuedAt;
         delete ret.__v;
 
         return ret;

@@ -26,6 +26,11 @@ const passwordResetConfig = Object.freeze({
     process.env.PASSWORD_RESET_TOKEN_RETENTION_DAYS,
     7,
   ),
+  issuanceCooldownSeconds: positiveInteger(
+    'PASSWORD_RESET_ISSUANCE_COOLDOWN_SECONDS',
+    process.env.PASSWORD_RESET_ISSUANCE_COOLDOWN_SECONDS,
+    60,
+  ),
 });
 
 export default passwordResetConfig;
